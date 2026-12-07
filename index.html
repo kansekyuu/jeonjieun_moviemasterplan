@@ -242,7 +242,7 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
    <span><i style="background:var(--teal)"></i>제작</span>
    <span><i style="background:var(--purple)"></i>기타</span>
    <span><i style="background:var(--orange)"></i>제안 (확정 아님)</span>
-   <span class="live" id="live"><span class="dot"></span><span id="liveTxt">연결 중…</span><button class="linkbtn" id="joinBtn" type="button" hidden>팀 참여하기</button></span>
+   <span class="live" id="live"><span class="dot"></span><span id="liveTxt">연결 중…</span><button class="linkbtn" id="joinBtn" type="button" hidden>팀 참여하기</button><button class="linkbtn" id="outBtn" type="button" hidden>로그아웃</button></span>
   </div>
  </div>
 </header>
@@ -744,7 +744,14 @@ document.getElementById('ms').addEventListener('click',async e=>{
 });
 
 // ───────── 데이터 불러오기 + 실시간 ─────────
-function setLive(on,txt,showJoin){const l=document.getElementById('live');l.classList.toggle('on',on);document.getElementById('liveTxt').textContent=txt;document.getElementById('joinBtn').hidden=!showJoin}
+function setLive(on,txt,showJoin){const l=document.getElementById('live');l.classList.toggle('on',on);document.getElementById('liveTxt').textContent=txt;document.getElementById('joinBtn').hidden=!showJoin;document.getElementById('outBtn').hidden=!member}
+document.getElementById('outBtn').onclick=async e=>{const b=e.currentTarget;if(!sb)return;
+ if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='정말 로그아웃할까요?';b.classList.add('danger');setTimeout(()=>{b.dataset.sure='';b.textContent='로그아웃';b.classList.remove('danger')},4000);return}
+ b.disabled=true;b.textContent='로그아웃 중…';
+ try{await sb.removeAllChannels();await sb.auth.signOut()}catch(x){}
+ try{localStorage.removeItem('mp_seen_notice')}catch(x){}
+ location.reload();
+};
 async function loadEvents(){const {data,error}=await sb.from('events').select('*').order('created_at');if(error)return;
  userEvents=data.map(x=>({id:String(x.id),s:x.s,e:x.e,t:String(x.t||'').slice(0,40),m:String(x.m||'').slice(0,200),c:CAT[x.c]&&x.c!=='opt'?x.c:'etc',by:x.by_name||''})).filter(x=>okDay(x.s)&&okDay(x.e)&&x.e>=x.s&&x.t);renderCal()}
 async function loadChecks(){const {data,error}=await sb.from('checks').select('*');if(error){console.error(error);toast('체크 목록을 불러오지 못했어요 — '+errMsg(error));return}
