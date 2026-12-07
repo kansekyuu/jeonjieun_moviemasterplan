@@ -40,6 +40,26 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 .live .dot{width:8px;height:8px;border-radius:50%;background:var(--gray)}
 .live.on .dot{background:var(--green)}
 
+/* notices */
+.nbox{border:1px solid var(--line);border-radius:16px;padding:16px 20px;background:#fff}
+.nh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.nh h2{font-size:22px;display:flex;align-items:center;gap:8px}
+.nh h2 i{width:10px;height:10px;border-radius:50%;background:var(--orange)}
+.nlist{list-style:none;margin:8px 0 0;padding:0}
+.nitem{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.nitem:first-child{border-top:0}
+.nitem .nt{flex:1;min-width:0}
+.nitem p{margin:0;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.nitem small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.nnew{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--red);border-radius:980px;padding:1px 7px;margin-right:6px;vertical-align:2px}
+.nempty{color:var(--mute);font-size:15px;margin:6px 0 0}
+.btn.sm{min-height:40px;padding:8px 16px;font-size:15px}
+.ndlg{list-style:none;margin:0 0 16px;padding:0;max-height:55vh;overflow:auto}
+.ndlg li{padding:12px 0;border-top:1px solid var(--line)}
+.ndlg li:first-child{border-top:0}
+.ndlg p{margin:0;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ndlg small{color:var(--mute);font-size:13px}
+
 /* calendar */
 .cal{border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .dow,.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -220,6 +240,10 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
  </div>
 </header>
 
+<section class="band" style="padding-top:0;padding-bottom:8px">
+ <div class="wrap"><div id="ntc"></div></div>
+</section>
+
 <section class="band" style="padding-top:8px">
  <div class="wrap">
   <div class="cal" id="cal"></div>
@@ -272,9 +296,9 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 
 <section class="band" style="padding-top:8px">
  <div class="wrap">
-  <div class="mshead"><h2>단계별 체크리스트</h2><span class="prog" id="prog"></span></div>
+  <div class="mshead"><h2>본촬영 체크리스트 · 12/15</h2><span class="prog" id="prog"></span></div>
   <div class="bar"><i id="barFill"></i></div>
-  <p class="note">체크와 추가한 일정은 팀원 모두에게 실시간으로 보여요. 주황색 제안 일정과 세부 항목은 참고용이에요.</p>
+  <p class="note">부서별로 본촬영 당일에 챙길 것들이에요. 체크하거나 항목을 추가하면 팀원 모두에게 실시간으로 보여요.</p>
   <div class="ms" id="ms"></div>
  </div>
 </section>
@@ -300,18 +324,14 @@ const BASE=[
  {id:'b8',s:15,e:15,c:'shoot',t:'촬영',m:''},
  {id:'b9',s:15,e:15,c:'prod',t:'주하·선용 랄랄라 이동',m:'택시 지원 가능'}
 ];
-// k는 체크 상태를 저장하는 고유 번호예요. 순서를 바꿔도 k는 그대로 두세요.
+// 부서별 본촬영 체크리스트. k는 체크 상태를 저장하는 고유 번호예요. 순서를 바꿔도 k는 그대로 두고, 새 부서는 안 쓴 번호(16, 17…)를 붙여요.
 const MS=[
- {k:0,w:'12/6 – 14',c:'art',t:'미술셋',items:['공간 레퍼런스·컬러 톤 연출과 합의','필요 소품·세트 리스트 확정','구매·대여 및 제작','14일 회의 전 세팅 사진 공유','촬영 당일 반입·세팅 동선 정리']},
- {k:1,w:'12/7 월',c:'dir',t:'시나리오 픽스',items:['최종고 확정 (버전·날짜 표기)','전 스태프·배우에게 최종고 배포','이후 수정은 컷바컷 단계에서만']},
- {k:2,w:'12/8 화',c:'dir',t:'컷바컷',items:['씬·컷 번호 매기기','컷별 사이즈·앵글·움직임','촬영 순서와 예상 소요 시간']},
- {k:3,w:'12/9 – 10 · 10일 마감',c:'dir',t:'콘티',items:['컷바컷 기준 콘티 작성','미술 디테일(소품 위치 등) 반영','10일까지 공유 폴더에 업로드']},
- {k:4,w:'12/11 – 12 · 제안',c:'opt',t:'프리 체크',items:['소품·의상·로케이션 최종 확인','장비 리스트·대여 확인']},
- {k:7,w:'12/13 일 · 마감',c:'dir',t:'일촬표',items:['일일촬영계획표 작성 (콜타임·장소·씬 순서)','13일까지 전체 공유']},
- {k:5,w:'12/14 월 · 연출론 끝나고',c:'meet',t:'전체 회의',items:['콘티 리뷰 (컷 순서·동선)','미술 세팅 최종 점검','콜타임·이동·식사 확정','역할 분담과 당일 비상 연락']},
- {k:6,w:'12/15 화',c:'shoot',t:'촬영',items:['콜타임 집합','세팅 → 리허설 → 촬영','데이터 백업 (2곳 이상)','철수·원상복구']},
- {k:8,w:'촬영 전까지 · 당일',c:'prod',t:'제작팀',items:['공결문 인쇄','촬영 당일 주하·선용님 랄랄라 이동 택시 지원']},
- {k:9,w:'누구나',c:'etc',t:'추가 할 일',items:[]}
+ {k:10,w:'전지은 · 강성은 · 박가온',c:'dir',t:'연출부',items:['콘티·컷 리스트 출력본 준비','일촬표 기준 진행 시간 체크','배우 디렉션 노트 정리','스크립트 일지 (씬·컷·테이크·OK컷)','촬영 끝나고 다음 일정 공지']},
+ {k:11,w:'임정원',c:'prod',t:'제작부',items:['공결문 인쇄·배부','주하·선용님 랄랄라 이동 택시 지원','식사·간식·물 준비','촬영 장소 사용 확인·연락','슬레이트 준비','철수 후 원상복구 확인']},
+ {k:12,w:'전지은 · 정선용 · 정지윤 · 서주하',c:'shoot',t:'촬영·조명부',items:['카메라·렌즈·배터리 충전','메모리 카드 포맷·여분 챙기기','조명·스탠드·전원 릴 체크','촬영 데이터 백업 (2곳 이상)']},
+ {k:13,w:'남연우',c:'etc',t:'사운드',items:['녹음기·마이크·붐 체크','배터리·메모리 여분','룸톤 녹음','사운드 데이터 백업']},
+ {k:14,w:'김경림 · 김민정 · 선지민',c:'art',t:'미술부',items:['세트 세팅 완료 사진 공유','소품 리스트 대조','컷 사이 소품 위치(연속성) 체크','철수·소품 반납']},
+ {k:15,w:'모두',c:'meet',t:'공통',items:['콜타임 집합','장비 반납·정리']}
 ];
 // ─────────────────────────────────────────────────────────────
 
@@ -325,7 +345,7 @@ const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.class
 const errMsg=e=>e?[e.code,e.message,e.details,e.hint].filter(Boolean).join(' · '):'';
 const okDay=n=>Number.isInteger(n)&&n>=1&&n<=31;
 
-let sb=null,member=false,myName='',userEvents=[],checks={},files=[],tasks=[],videos=[],vSel=null,curYid=null,fFilter='all';
+let sb=null,member=false,myName='',userEvents=[],checks={},files=[],tasks=[],videos=[],notices=[],vSel=null,curYid=null,fFilter='all';
 const now=new Date();
 const today=(now.getFullYear()===2026&&now.getMonth()===11)?now.getDate():null;
 
@@ -462,7 +482,55 @@ document.getElementById('vidBtn').onclick=()=>need(vidForm)();
 async function loadVideos(){const {data,error}=await sb.from('videos').select('*').order('created_at',{ascending:false});if(error)return;
  videos=data.map(x=>({id:String(x.id),yid:String(x.yid||''),title:String(x.title||'').slice(0,40),memo:String(x.memo||'').slice(0,300),by:x.by_name||'',at:x.created_at})).filter(v=>ok11(v.yid));renderVideos()}
 
-function render(){renderCal();renderMS();renderFiles();renderVideos()}
+// ───────── 공지 ─────────
+const SEEN='mp_seen_notice';
+const getSeen=()=>{try{return localStorage.getItem(SEEN)||''}catch(e){return ''}};
+const setSeen=v=>{try{localStorage.setItem(SEEN,v)}catch(e){}};
+function renderNotices(){
+ const box=document.getElementById('ntc');
+ if(!member){box.innerHTML='';return}
+ const seen=getSeen();
+ box.innerHTML=`<div class="nbox"><div class="nh"><h2><i></i>공지</h2><button class="btn sm" type="button" data-addntc>＋ 공지 추가</button></div>${notices.length?`<ul class="nlist">${notices.slice(0,5).map(n=>`<li class="nitem"><div class="nt"><p>${seen&&n.at>seen?'<span class="nnew">새</span>':''}${esc(n.text)}</p><small>${esc(n.by||'누군가')} · ${fdate(n.at)}</small></div><button type="button" class="xbtn" data-delntc="${esc(n.id)}" aria-label="공지 삭제">×</button></li>`).join('')}</ul>${notices.length>5?`<button class="linkbtn" type="button" data-allntc>공지 ${notices.length}개 모두 보기</button>`:''}`:'<p class="nempty">아직 공지가 없어요. 공지를 올리면 팀원이 사이트에 들어올 때 알림으로 떠요.</p>'}</div>`;
+}
+function showNotices(list,title){
+ if(!list.length)return;
+ openSheet(`<h3 id="shTitle">${title}</h3><ul class="ndlg">${list.map(n=>`<li><p>${esc(n.text)}</p><small>${esc(n.by||'누군가')} · ${fdate(n.at)}</small></li>`).join('')}</ul><div class="acts"><button type="button" class="btn" id="nOk">확인</button></div>`);
+ document.getElementById('nOk').onclick=()=>{if(notices[0])setSeen(notices[0].at);closeSheet();renderNotices()};
+}
+function checkUnseen(){
+ if(!member||!notices.length||scrim.classList.contains('open'))return;
+ const seen=getSeen(),un=notices.filter(n=>!seen||n.at>seen).slice(0,10);
+ if(un.length)showNotices(un,`새 공지 ${un.length}개`);
+}
+function ntcForm(){
+ openSheet(`<h3 id="shTitle">공지 추가</h3><form id="nf" novalidate><div class="f"><label for="nT">내용</label><textarea id="nT" maxlength="300" placeholder="예: 15일 콜타임 오전 8시, 랄랄라 앞 집합"></textarea></div><p class="note" style="margin-top:0">올리면 팀원이 다음에 사이트에 들어올 때 알림으로 떠요.</p><p class="err" id="nErr"></p><div class="acts"><button type="button" class="ghost" id="nX">취소</button><button class="btn" id="nGo">올리기</button></div></form>`);
+ document.getElementById('nX').onclick=closeSheet;
+ document.getElementById('nf').onsubmit=async ev=>{ev.preventDefault();
+  const text=document.getElementById('nT').value.trim(),err=document.getElementById('nErr'),b=document.getElementById('nGo');
+  if(!text){err.textContent='내용을 입력해 주세요.';return}
+  b.disabled=true;b.textContent='올리는 중…';
+  const {data,error}=await sb.from('notices').insert({text,by_name:myName}).select('created_at').single();
+  if(error){console.error(error);b.disabled=false;b.textContent='올리기';err.textContent='올리지 못했어요 — '+errMsg(error);return}
+  if(data&&data.created_at&&data.created_at>getSeen())setSeen(data.created_at); // 내가 쓴 공지는 나한테 다시 안 뜨게
+  closeSheet();loadNotices();
+ };
+}
+document.getElementById('ntc').addEventListener('click',async e=>{
+ if(e.target.closest('[data-addntc]')){need(ntcForm)();return}
+ if(e.target.closest('[data-allntc]')){showNotices(notices,`공지 ${notices.length}개`);return}
+ const b=e.target.closest('[data-delntc]');if(!b)return;
+ if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='삭제?';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='×'}},3000);return}
+ b.disabled=true;const {error}=await sb.from('notices').delete().eq('id',b.dataset.delntc);
+ if(error){b.textContent='실패';toast('공지를 지우지 못했어요 — '+errMsg(error));return}loadNotices();
+});
+async function loadNotices(fromLive){const {data,error}=await sb.from('notices').select('*').order('created_at',{ascending:false}).limit(50);if(error){console.error(error);return}
+ const before=notices.length?notices[0].at:'';
+ notices=data.map(x=>({id:String(x.id),text:String(x.text||'').slice(0,300),by:x.by_name||'',at:String(x.created_at||'')})).filter(n=>n.text);
+ renderNotices();
+ if(fromLive&&notices[0]&&notices[0].at>before&&notices[0].at>getSeen())toast('새 공지 · '+notices[0].text.slice(0,60));
+}
+
+function render(){renderNotices();renderCal();renderMS();renderFiles();renderVideos()}
 
 // ───────── 시트(팝업) ─────────
 const scrim=document.getElementById('scrim'),sheet=document.getElementById('sheet');
@@ -643,7 +711,8 @@ let started=false;
 async function startData(){
  if(started)return;started=true;
  setLive(false,'불러오는 중…');
- await Promise.all([loadEvents(),loadChecks(),loadFiles(),loadTasks(),loadVideos()]);
+ await Promise.all([loadEvents(),loadChecks(),loadFiles(),loadTasks(),loadVideos(),loadNotices()]);
+ checkUnseen();
  const t={};const later=(k,fn)=>{clearTimeout(t[k]);t[k]=setTimeout(fn,250)};
  sb.channel('masterplan')
   .on('postgres_changes',{event:'*',schema:'public',table:'events'},()=>later('e',loadEvents))
@@ -651,6 +720,7 @@ async function startData(){
   .on('postgres_changes',{event:'*',schema:'public',table:'files'},()=>later('f',loadFiles))
   .on('postgres_changes',{event:'*',schema:'public',table:'tasks'},()=>later('t',loadTasks))
   .on('postgres_changes',{event:'*',schema:'public',table:'videos'},()=>later('v',loadVideos))
+  .on('postgres_changes',{event:'*',schema:'public',table:'notices'},()=>later('n',()=>loadNotices(true)))
   .subscribe(s=>{if(s==='SUBSCRIBED')setLive(true,`${myName} 님으로 참여 중 · 실시간`);else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setLive(false,'실시간 연결이 끊겼어요 · 새로고침해 주세요')});
  setInterval(()=>{urls.clear();signAll().then(renderFiles)},50*60*1000);
 }
