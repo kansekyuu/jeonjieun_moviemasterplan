@@ -281,7 +281,7 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 </div>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js"></script>
 <script>
 {
 // ───────── 기본 데이터 (여기를 고치면 모두에게 반영돼요) ─────────
@@ -447,7 +447,7 @@ document.getElementById('vids').addEventListener('click',async e=>{
  d.disabled=true;const {error}=await sb.from('videos').delete().eq('id',d.dataset.vid);
  if(error){d.textContent='삭제 실패';return}vSel=null;loadVideos();
 });
-document.getElementById('vidBtn').onclick=need(vidForm);
+document.getElementById('vidBtn').onclick=()=>need(vidForm)();
 async function loadVideos(){const {data,error}=await sb.from('videos').select('*').order('created_at',{ascending:false});if(error)return;
  videos=data.map(x=>({id:String(x.id),yid:String(x.yid||''),title:String(x.title||'').slice(0,40),memo:String(x.memo||'').slice(0,300),by:x.by_name||'',at:x.created_at})).filter(v=>ok11(v.yid));renderVideos()}
 
