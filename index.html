@@ -189,6 +189,8 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 .pv iframe{display:block;width:100%;height:68vh;border:0;background:#fff}
 .pv pre{margin:0;padding:16px;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 ui-monospace,Menlo,monospace}
 .pv .ph{padding:40px 16px;text-align:center;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:min(560px,calc(100% - 32px));box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:20;display:none;overflow-wrap:anywhere}
+.toast.on{display:block}
 </style>
 </head>
 <body>
@@ -277,6 +279,7 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
  </div>
 </section>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="scrim" id="scrim" aria-hidden="true">
  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" id="sheet"></div>
 </div>
@@ -317,6 +320,9 @@ const CAT={art:['미술','var(--green)'],dir:['연출','var(--blue)'],meet:['회
 const FCAT={sheet:'일촬표',board:'스토리보드·콘티',script:'시나리오',art:'미술',prod:'제작',etc:'기타'};
 const wd=d=>(d+1)%7; // 2026년 12월: 6일이 일요일
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT=null;
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),8000)};
+const errMsg=e=>e?[e.code,e.message,e.details,e.hint].filter(Boolean).join(' · '):'';
 const okDay=n=>Number.isInteger(n)&&n>=1&&n<=31;
 
 let sb=null,member=false,myName='',userEvents=[],checks={},files=[],tasks=[],videos=[],vSel=null,curYid=null,fFilter='all';
@@ -585,7 +591,7 @@ document.getElementById('ms').addEventListener('change',async e=>{
  if(!sb||!member){el.checked=!el.checked;need(()=>{})();return}
  if(busy.has(el.id))return;busy.add(el.id);el.disabled=true;
  const {error}=await sb.from('checks').upsert({id:el.id,done:el.checked,by_name:myName,updated_at:new Date().toISOString()});
- if(error)el.checked=!el.checked;else checks[el.id]={done:el.checked,by:myName};
+ if(error){el.checked=!el.checked;console.error(error);toast('체크를 저장하지 못했어요 — '+errMsg(error))}else checks[el.id]={done:el.checked,by:myName};
  busy.delete(el.id);renderMS();
 });
 document.getElementById('ms').addEventListener('submit',async e=>{
@@ -596,7 +602,7 @@ document.getElementById('ms').addEventListener('submit',async e=>{
  btn.disabled=true;
  const {error}=await sb.from('tasks').insert({card,text,by_name:myName});
  btn.disabled=false;
- if(error){inp.setCustomValidity('저장하지 못했어요');inp.reportValidity();setTimeout(()=>inp.setCustomValidity(''),2000);return}
+ if(error){console.error(error);toast('항목을 저장하지 못했어요 — '+errMsg(error));inp.setCustomValidity('저장하지 못했어요');inp.reportValidity();setTimeout(()=>inp.setCustomValidity(''),2000);return}
  inp.value='';await loadTasks();const again=document.getElementById('ai-'+card);again&&again.focus();
 });
 document.getElementById('ms').addEventListener('click',async e=>{
@@ -626,7 +632,7 @@ document.getElementById('ms').addEventListener('click',async e=>{
 function setLive(on,txt,showJoin){const l=document.getElementById('live');l.classList.toggle('on',on);document.getElementById('liveTxt').textContent=txt;document.getElementById('joinBtn').hidden=!showJoin}
 async function loadEvents(){const {data,error}=await sb.from('events').select('*').order('created_at');if(error)return;
  userEvents=data.map(x=>({id:String(x.id),s:x.s,e:x.e,t:String(x.t||'').slice(0,40),m:String(x.m||'').slice(0,200),c:CAT[x.c]&&x.c!=='opt'?x.c:'etc',by:x.by_name||''})).filter(x=>okDay(x.s)&&okDay(x.e)&&x.e>=x.s&&x.t);renderCal()}
-async function loadChecks(){const {data,error}=await sb.from('checks').select('*');if(error)return;
+async function loadChecks(){const {data,error}=await sb.from('checks').select('*');if(error){console.error(error);toast('체크 목록을 불러오지 못했어요 — '+errMsg(error));return}
  const o={};data.forEach(x=>{if(/^(c\d+-\d+|t-[0-9a-f-]{36})$/.test(x.id))o[x.id]={done:x.done===true,by:x.by_name||'',hidden:x.hidden===true}});checks=o;renderMS()}
 async function loadTasks(){const {data,error}=await sb.from('tasks').select('*').order('created_at');if(error)return;
  tasks=data.map(x=>({id:String(x.id),card:Number(x.card),text:String(x.text||'').slice(0,80),by:x.by_name||''})).filter(t=>/^[0-9a-f-]{36}$/.test(t.id)&&t.text);renderMS()}
