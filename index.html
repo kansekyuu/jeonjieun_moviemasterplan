@@ -156,6 +156,7 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 .addi input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 25%,#fff)}
 .addi button{border:0;border-radius:10px;background:var(--ink);color:#fff;padding:0 16px;min-height:44px;font-weight:600;cursor:pointer;white-space:nowrap}
 .addi button:disabled{background:var(--gray)}
+.card .linkbtn{margin-top:6px}
 .card .empty{color:var(--mute);font-size:15px;padding:8px 0}
 
 /* sheet */
@@ -361,13 +362,17 @@ function renderMS(){
  // 다른 사람 변경으로 다시 그려질 때 입력 중이던 내용과 커서를 지켜요
  const act=document.activeElement,actId=act&&act.id,vals={};
  document.querySelectorAll('.addi input').forEach(i=>vals[i.id]=i.value);
- const row=(id,text,extra,del)=>{const ck=checks[id];total++;if(ck&&ck.done)n++;
+ const row=(id,text,extra,del)=>{const ck=checks[id];if(ck&&ck.hidden)return '';total++;if(ck&&ck.done)n++;
   const st=[ck&&ck.done&&ck.by?`${esc(ck.by)} 완료`:'',extra].filter(Boolean).join(' · ');
-  return `<li><label for="${id}"><input type="checkbox" id="${id}"${ck&&ck.done?' checked':''}><span><span class="t">${text}</span>${st?`<span class="who">${st}</span>`:''}</span></label>${del?`<button type="button" class="xbtn" data-deltask="${esc(del)}" aria-label="항목 삭제">×</button>`:''}</li>`};
+  // 추가 항목은 data-deltask(진짜 삭제), 기본 항목은 data-hide(목록에서 숨김)
+  const xb=del?`data-deltask="${esc(del)}"`:`data-hide="${esc(id)}"`;
+  return `<li><label for="${id}"><input type="checkbox" id="${id}"${ck&&ck.done?' checked':''}><span><span class="t">${text}</span>${st?`<span class="who">${st}</span>`:''}</span></label><button type="button" class="xbtn" ${xb} aria-label="항목 삭제">×</button></li>`};
+ let hiddenCount=0;
  document.getElementById('ms').innerHTML=MS.map(m=>{
   const mine=tasks.filter(t=>t.card===m.k);
+  const hid=m.items.filter((x,j)=>checks[`c${m.k}-${j}`]&&checks[`c${m.k}-${j}`].hidden).length;hiddenCount+=hid;
   const lis=m.items.map((x,j)=>row(`c${m.k}-${j}`,x,'',null)).join('')+mine.map(t=>row('t-'+t.id,esc(t.text),`${esc(t.by||'누군가')} 추가`,t.id)).join('');
-  return `<div class="card"><div class="h"><h3><i style="background:${CAT[m.c][1]}"></i>${m.t}</h3><span class="when">${m.w}</span></div><ul>${lis||'<li class="empty">아직 항목이 없어요.</li>'}</ul><form class="addi" data-k="${m.k}"><input type="text" id="ai-${m.k}" maxlength="80" placeholder="항목 추가" aria-label="${m.t}에 항목 추가"><button type="submit">추가</button></form></div>`}).join('');
+  return `<div class="card"><div class="h"><h3><i style="background:${CAT[m.c][1]}"></i>${m.t}</h3><span class="when">${m.w}</span></div><ul>${lis||'<li class="empty">아직 항목이 없어요.</li>'}</ul>${hid?`<button type="button" class="linkbtn" data-unhide="${m.k}">삭제한 기본 항목 ${hid}개 되돌리기</button>`:''}<form class="addi" data-k="${m.k}"><input type="text" id="ai-${m.k}" maxlength="80" placeholder="항목 추가" aria-label="${m.t}에 항목 추가"><button type="submit">추가</button></form></div>`}).join('');
  document.querySelectorAll('.addi input').forEach(i=>{if(vals[i.id])i.value=vals[i.id]});
  if(actId&&actId.startsWith('ai-')){const el=document.getElementById(actId);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
  document.getElementById('prog').textContent=`${n} / ${total} 완료`;
@@ -595,10 +600,22 @@ document.getElementById('ms').addEventListener('submit',async e=>{
  inp.value='';await loadTasks();const again=document.getElementById('ai-'+card);again&&again.focus();
 });
 document.getElementById('ms').addEventListener('click',async e=>{
- const b=e.target.closest('[data-deltask]');if(!b)return;
+ const u=e.target.closest('[data-unhide]');
+ if(u){if(!sb||!member){need(()=>{})();return}
+  const k=u.dataset.unhide,ids=Object.keys(checks).filter(id=>id.startsWith(`c${k}-`)&&checks[id].hidden);
+  u.disabled=true;const {error}=await sb.from('checks').update({hidden:false,updated_at:new Date().toISOString()}).in('id',ids);
+  if(error){u.textContent='되돌리지 못했어요';return}loadChecks();return}
+ const b=e.target.closest('[data-deltask],[data-hide]');if(!b)return;
  if(!sb||!member){need(()=>{})();return}
  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='삭제?';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='×'}},3000);return}
- b.disabled=true;const id=b.dataset.deltask;
+ b.disabled=true;
+ if(b.dataset.hide){
+  const id=b.dataset.hide;
+  const {error}=await sb.from('checks').upsert({id,hidden:true,done:false,by_name:myName,updated_at:new Date().toISOString()});
+  if(error){b.textContent='실패';return}
+  checks[id]={done:false,by:myName,hidden:true};renderMS();return;
+ }
+ const id=b.dataset.deltask;
  const {error}=await sb.from('tasks').delete().eq('id',id);
  if(error){b.textContent='실패';return}
  await sb.from('checks').delete().eq('id','t-'+id);
@@ -610,7 +627,7 @@ function setLive(on,txt,showJoin){const l=document.getElementById('live');l.clas
 async function loadEvents(){const {data,error}=await sb.from('events').select('*').order('created_at');if(error)return;
  userEvents=data.map(x=>({id:String(x.id),s:x.s,e:x.e,t:String(x.t||'').slice(0,40),m:String(x.m||'').slice(0,200),c:CAT[x.c]&&x.c!=='opt'?x.c:'etc',by:x.by_name||''})).filter(x=>okDay(x.s)&&okDay(x.e)&&x.e>=x.s&&x.t);renderCal()}
 async function loadChecks(){const {data,error}=await sb.from('checks').select('*');if(error)return;
- const o={};data.forEach(x=>{if(/^(c\d+-\d+|t-[0-9a-f-]{36})$/.test(x.id))o[x.id]={done:x.done===true,by:x.by_name||''}});checks=o;renderMS()}
+ const o={};data.forEach(x=>{if(/^(c\d+-\d+|t-[0-9a-f-]{36})$/.test(x.id))o[x.id]={done:x.done===true,by:x.by_name||'',hidden:x.hidden===true}});checks=o;renderMS()}
 async function loadTasks(){const {data,error}=await sb.from('tasks').select('*').order('created_at');if(error)return;
  tasks=data.map(x=>({id:String(x.id),card:Number(x.card),text:String(x.text||'').slice(0,80),by:x.by_name||''})).filter(t=>/^[0-9a-f-]{36}$/.test(t.id)&&t.text);renderMS()}
 async function loadFiles(){const {data,error}=await sb.from('files').select('*').order('created_at',{ascending:false});if(error)return;
