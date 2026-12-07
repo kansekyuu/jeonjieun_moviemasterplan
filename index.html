@@ -177,6 +177,9 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 .addi button{border:0;border-radius:10px;background:var(--ink);color:#fff;padding:0 16px;min-height:44px;font-weight:600;cursor:pointer;white-space:nowrap}
 .addi button:disabled{background:var(--gray)}
 .card .linkbtn{margin-top:6px}
+.dtag{display:inline-block;font-size:12px;font-weight:600;line-height:1.5;border-radius:980px;padding:0 8px;margin-left:6px;background:color-mix(in srgb,var(--c) 15%,#fff);color:color-mix(in srgb,var(--c) 75%,#000);white-space:nowrap;vertical-align:1px}
+.addi select{font:inherit;font-size:15px;border:1px solid #d1d1d6;border-radius:10px;padding:0 8px;min-height:44px;background:#fff;color:var(--ink);max-width:8.5em}
+.addi select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 25%,#fff)}
 .card .empty{color:var(--mute);font-size:15px;padding:8px 0}
 
 /* sheet */
@@ -211,6 +214,10 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 .pv .ph{padding:40px 16px;text-align:center;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:min(560px,calc(100% - 32px));box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:20;display:none;overflow-wrap:anywhere}
 .toast.on{display:block}
+.rain{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.rain img{position:absolute;top:0;left:0;will-change:transform;animation:fall var(--d) cubic-bezier(.45,0,.75,1) var(--w) both}
+@keyframes fall{from{transform:translate(var(--x),-25vh) rotate(var(--r0))}to{transform:translate(calc(var(--x) + var(--dx)),112vh) rotate(var(--r1))}}
+@media (prefers-reduced-motion:reduce){.rain{display:none}}
 </style>
 </head>
 <body>
@@ -296,9 +303,10 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 
 <section class="band" style="padding-top:8px">
  <div class="wrap">
-  <div class="mshead"><h2>본촬영 체크리스트 · 12/15</h2><span class="prog" id="prog"></span></div>
+  <div class="mshead"><h2>단계별 체크리스트</h2><span class="prog" id="prog"></span></div>
   <div class="bar"><i id="barFill"></i></div>
-  <p class="note">부서별로 본촬영 당일에 챙길 것들이에요. 체크하거나 항목을 추가하면 팀원 모두에게 실시간으로 보여요.</p>
+  <p class="note">항목 옆 색 태그가 담당 부서예요. 부서를 누르면 그 부서가 할 일만 모아 보여요. 체크와 추가한 항목은 팀원 모두에게 실시간으로 보여요.</p>
+  <div class="tabs" id="dtabs" role="group" aria-label="담당 부서"></div>
   <div class="ms" id="ms"></div>
  </div>
 </section>
@@ -308,6 +316,26 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" id="sheet"></div>
 </div>
 
+<script>
+// 시작할 때 코끼리 비 (한 번만, 화면 조작은 그대로 가능)
+(function(){
+ try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}
+ var box=document.createElement('div');box.className='rain';box.setAttribute('aria-hidden','true');
+ var W=window.innerWidth,n=W<600?18:32,last=0;
+ for(var i=0;i<n;i++){
+  var s=Math.round(48+Math.random()*(W<600?52:80)),d=1.8+Math.random()*1.4,w=Math.random()*1.6;
+  var im=document.createElement('img');im.src='elephant.png';im.alt='';im.width=s;im.height=s;
+  im.style.setProperty('--x',Math.round(Math.random()*(W-s))+'px');
+  im.style.setProperty('--dx',Math.round((Math.random()-.5)*120)+'px');
+  im.style.setProperty('--r0',Math.round((Math.random()-.5)*60)+'deg');
+  im.style.setProperty('--r1',Math.round((Math.random()-.5)*360)+'deg');
+  im.style.setProperty('--d',d.toFixed(2)+'s');im.style.setProperty('--w',w.toFixed(2)+'s');
+  last=Math.max(last,d+w);box.appendChild(im);
+ }
+ document.body.appendChild(box);
+ setTimeout(function(){box.remove()},(last+.3)*1000);
+})();
+</script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js"></script>
 <script>
@@ -324,15 +352,23 @@ const BASE=[
  {id:'b8',s:15,e:15,c:'shoot',t:'촬영',m:''},
  {id:'b9',s:15,e:15,c:'prod',t:'주하·선용 랄랄라 이동',m:'택시 지원 가능'}
 ];
-// 부서별 본촬영 체크리스트. k는 체크 상태를 저장하는 고유 번호예요. 순서를 바꿔도 k는 그대로 두고, 새 부서는 안 쓴 번호(16, 17…)를 붙여요.
+// 단계별 체크리스트. 각 항목 뒤 [..]가 담당 부서예요: dir 연출부 · prod 제작부 · cam 촬영·조명부 · snd 사운드 · art 미술부 · all 전체
+// k는 체크 상태를 저장하는 고유 번호예요. 순서를 바꿔도 k는 그대로 두고, 새 카드는 안 쓴 번호(10, 11…)를 붙여요.
+const DEPT={dir:['연출부','var(--blue)'],prod:['제작부','var(--teal)'],cam:['촬영·조명부','var(--red)'],snd:['사운드','var(--purple)'],art:['미술부','var(--green)'],all:['전체','var(--gray)']};
 const MS=[
- {k:10,w:'전지은 · 강성은 · 박가온',c:'dir',t:'연출부',items:['콘티·컷 리스트 출력본 준비','일촬표 기준 진행 시간 체크','배우 디렉션 노트 정리','스크립트 일지 (씬·컷·테이크·OK컷)','촬영 끝나고 다음 일정 공지']},
- {k:11,w:'임정원',c:'prod',t:'제작부',items:['공결문 인쇄·배부','주하·선용님 랄랄라 이동 택시 지원','식사·간식·물 준비','촬영 장소 사용 확인·연락','슬레이트 준비','철수 후 원상복구 확인']},
- {k:12,w:'전지은 · 정선용 · 정지윤 · 서주하',c:'shoot',t:'촬영·조명부',items:['카메라·렌즈·배터리 충전','메모리 카드 포맷·여분 챙기기','조명·스탠드·전원 릴 체크','촬영 데이터 백업 (2곳 이상)']},
- {k:13,w:'남연우',c:'etc',t:'사운드',items:['녹음기·마이크·붐 체크','배터리·메모리 여분','룸톤 녹음','사운드 데이터 백업']},
- {k:14,w:'김경림 · 김민정 · 선지민',c:'art',t:'미술부',items:['세트 세팅 완료 사진 공유','소품 리스트 대조','컷 사이 소품 위치(연속성) 체크','철수·소품 반납']},
- {k:15,w:'모두',c:'meet',t:'공통',items:['콜타임 집합','장비 반납·정리']}
+ {k:0,w:'12/6 – 14',c:'art',t:'미술셋',items:[['공간 레퍼런스·컬러 톤 연출과 합의',['art','dir']],['필요 소품·세트 리스트 확정',['art']],['구매·대여 및 제작',['art']],['14일 회의 전 세팅 사진 공유',['art']],['촬영 당일 반입·세팅 동선 정리',['art','prod']]]},
+ {k:1,w:'12/7 월',c:'dir',t:'시나리오 픽스',items:[['최종고 확정 (버전·날짜 표기)',['dir']],['전 스태프·배우에게 최종고 배포',['dir']],['이후 수정은 컷바컷 단계에서만',['dir']]]},
+ {k:2,w:'12/8 화',c:'dir',t:'컷바컷',items:[['씬·컷 번호 매기기',['dir']],['컷별 사이즈·앵글·움직임',['dir','cam']],['촬영 순서와 예상 소요 시간',['dir']]]},
+ {k:3,w:'12/9 – 10 · 10일 마감',c:'dir',t:'콘티',items:[['컷바컷 기준 콘티 작성',['dir']],['미술 디테일(소품 위치 등) 반영',['dir','art']],['10일까지 공유 폴더에 업로드',['dir']]]},
+ {k:4,w:'12/11 – 12 · 제안',c:'opt',t:'프리 체크',items:[['소품·의상·로케이션 최종 확인',['art','prod']],['장비 리스트·대여 확인',['cam','snd']]]},
+ {k:7,w:'12/13 일 · 마감',c:'dir',t:'일촬표',items:[['일일촬영계획표 작성 (콜타임·장소·씬 순서)',['dir']],['13일까지 전체 공유',['dir']]]},
+ {k:5,w:'12/14 월 · 연출론 끝나고',c:'meet',t:'전체 회의',items:[['콘티 리뷰 (컷 순서·동선)',['dir','cam']],['미술 세팅 최종 점검',['art']],['콜타임·이동·식사 확정',['prod']],['역할 분담과 당일 비상 연락',['dir','prod']]]},
+ {k:6,w:'12/15 화',c:'shoot',t:'촬영',items:[['콜타임 집합',['all']],['세팅 → 리허설 → 촬영',['all']],['데이터 백업 (2곳 이상)',['cam','snd']],['철수·원상복구',['prod','art']]]},
+ {k:8,w:'촬영 전까지 · 당일',c:'prod',t:'제작팀',items:[['공결문 인쇄',['prod']],['촬영 당일 주하·선용님 랄랄라 이동 택시 지원',['prod']]]},
+ {k:9,w:'누구나',c:'etc',t:'추가 할 일',items:[]}
 ];
+let dFilter='all';try{dFilter=localStorage.getItem('mp_dept')||'all'}catch(e){}
+if(!DEPT[dFilter])dFilter='all';
 // ─────────────────────────────────────────────────────────────
 
 const DOW=['일','월','화','수','목','금','토'];
@@ -386,22 +422,31 @@ function renderCal(){
 function renderMS(){
  let n=0,total=0;
  // 다른 사람 변경으로 다시 그려질 때 입력 중이던 내용과 커서를 지켜요
- const act=document.activeElement,actId=act&&act.id,vals={};
+ const act=document.activeElement,actId=act&&act.id,vals={},sels={};
  document.querySelectorAll('.addi input').forEach(i=>vals[i.id]=i.value);
- const row=(id,text,extra,del)=>{const ck=checks[id];if(ck&&ck.hidden)return '';total++;if(ck&&ck.done)n++;
+ document.querySelectorAll('.addi select').forEach(i=>sels[i.id]=i.value);
+ const tags=ds=>ds.filter(d=>DEPT[d]).map(d=>`<span class="dtag" style="--c:${DEPT[d][1]}">${DEPT[d][0]}</span>`).join('');
+ const show=ds=>dFilter==='all'||ds.includes(dFilter)||ds.includes('all');
+ const row=(id,text,ds,extra,del)=>{const ck=checks[id];if(ck&&ck.hidden)return '';if(!show(ds))return '';total++;if(ck&&ck.done)n++;
   const st=[ck&&ck.done&&ck.by?`${esc(ck.by)} 완료`:'',extra].filter(Boolean).join(' · ');
-  // 추가 항목은 data-deltask(진짜 삭제), 기본 항목은 data-hide(목록에서 숨김)
   const xb=del?`data-deltask="${esc(del)}"`:`data-hide="${esc(id)}"`;
-  return `<li><label for="${id}"><input type="checkbox" id="${id}"${ck&&ck.done?' checked':''}><span><span class="t">${text}</span>${st?`<span class="who">${st}</span>`:''}</span></label><button type="button" class="xbtn" ${xb} aria-label="항목 삭제">×</button></li>`};
- let hiddenCount=0;
- document.getElementById('ms').innerHTML=MS.map(m=>{
+  return `<li><label for="${id}"><input type="checkbox" id="${id}"${ck&&ck.done?' checked':''}><span><span class="t">${text}</span>${tags(ds)}${st?`<span class="who">${st}</span>`:''}</span></label><button type="button" class="xbtn" ${xb} aria-label="항목 삭제">×</button></li>`};
+ const cnt={};Object.keys(DEPT).forEach(d=>cnt[d]=0);
+ MS.forEach(m=>{m.items.forEach((x,j)=>{const ck=checks[`c${m.k}-${j}`];if(ck&&ck.hidden)return;x[1].forEach(d=>cnt[d]++)})});
+ tasks.forEach(t=>cnt[t.dept]=(cnt[t.dept]||0)+1);
+ document.getElementById('dtabs').innerHTML=['all',...Object.keys(DEPT).filter(d=>d!=='all')].map(d=>`<button type="button" data-dept="${d}" aria-pressed="${dFilter===d}">${d==='all'?'모든 부서':DEPT[d][0]+' '+cnt[d]}</button>`).join('');
+ const cards=MS.map(m=>{
   const mine=tasks.filter(t=>t.card===m.k);
-  const hid=m.items.filter((x,j)=>checks[`c${m.k}-${j}`]&&checks[`c${m.k}-${j}`].hidden).length;hiddenCount+=hid;
-  const lis=m.items.map((x,j)=>row(`c${m.k}-${j}`,x,'',null)).join('')+mine.map(t=>row('t-'+t.id,esc(t.text),`${esc(t.by||'누군가')} 추가`,t.id)).join('');
-  return `<div class="card"><div class="h"><h3><i style="background:${CAT[m.c][1]}"></i>${m.t}</h3><span class="when">${m.w}</span></div><ul>${lis||'<li class="empty">아직 항목이 없어요.</li>'}</ul>${hid?`<button type="button" class="linkbtn" data-unhide="${m.k}">삭제한 기본 항목 ${hid}개 되돌리기</button>`:''}<form class="addi" data-k="${m.k}"><input type="text" id="ai-${m.k}" maxlength="80" placeholder="항목 추가" aria-label="${m.t}에 항목 추가"><button type="submit">추가</button></form></div>`}).join('');
+  const hid=m.items.filter((x,j)=>checks[`c${m.k}-${j}`]&&checks[`c${m.k}-${j}`].hidden).length;
+  const lis=m.items.map((x,j)=>row(`c${m.k}-${j}`,x[0],x[1],'',null)).join('')+mine.map(t=>row('t-'+t.id,esc(t.text),[t.dept],`${esc(t.by||'누군가')} 추가`,t.id)).join('');
+  if(dFilter!=='all'&&!lis)return '';
+  const opts=Object.keys(DEPT).map(d=>`<option value="${d}"${(dFilter!=='all'?dFilter:'all')===d?' selected':''}>${DEPT[d][0]}</option>`).join('');
+  return `<div class="card"><div class="h"><h3><i style="background:${CAT[m.c][1]}"></i>${m.t}</h3><span class="when">${m.w}</span></div><ul>${lis||'<li class="empty">아직 항목이 없어요.</li>'}</ul>${hid&&dFilter==='all'?`<button type="button" class="linkbtn" data-unhide="${m.k}">삭제한 기본 항목 ${hid}개 되돌리기</button>`:''}<form class="addi" data-k="${m.k}"><input type="text" id="ai-${m.k}" maxlength="80" placeholder="항목 추가" aria-label="${m.t}에 항목 추가"><select id="ad-${m.k}" aria-label="담당 부서">${opts}</select><button type="submit">추가</button></form></div>`}).join('');
+ document.getElementById('ms').innerHTML=cards||'<div class="fempty">이 부서에 배정된 항목이 없어요.</div>';
  document.querySelectorAll('.addi input').forEach(i=>{if(vals[i.id])i.value=vals[i.id]});
+ document.querySelectorAll('.addi select').forEach(i=>{if(sels[i.id])i.value=sels[i.id]});
  if(actId&&actId.startsWith('ai-')){const el=document.getElementById(actId);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
- document.getElementById('prog').textContent=`${n} / ${total} 완료`;
+ document.getElementById('prog').textContent=`${dFilter==='all'?'':DEPT[dFilter][0]+' '}${n} / ${total} 완료`;
  document.getElementById('barFill').style.width=(total?n/total*100:0)+'%';
 }
 
@@ -662,13 +707,15 @@ document.getElementById('ms').addEventListener('change',async e=>{
  if(error){el.checked=!el.checked;console.error(error);toast('체크를 저장하지 못했어요 — '+errMsg(error))}else checks[el.id]={done:el.checked,by:myName};
  busy.delete(el.id);renderMS();
 });
+document.getElementById('dtabs').addEventListener('click',e=>{const b=e.target.closest('[data-dept]');if(!b)return;dFilter=b.dataset.dept;try{localStorage.setItem('mp_dept',dFilter)}catch(x){}renderMS()});
 document.getElementById('ms').addEventListener('submit',async e=>{
  const f=e.target.closest('.addi');if(!f)return;e.preventDefault();
  const inp=f.querySelector('input'),btn=f.querySelector('button'),text=inp.value.trim(),card=+f.dataset.k;
  if(!text)return;
  if(!sb||!member){need(()=>{})();return}
  btn.disabled=true;
- const {error}=await sb.from('tasks').insert({card,text,by_name:myName});
+ const sel=f.querySelector('select'),dept=sel&&DEPT[sel.value]?sel.value:'all';
+ const {error}=await sb.from('tasks').insert({card,text,dept,by_name:myName});
  btn.disabled=false;
  if(error){console.error(error);toast('항목을 저장하지 못했어요 — '+errMsg(error));inp.setCustomValidity('저장하지 못했어요');inp.reportValidity();setTimeout(()=>inp.setCustomValidity(''),2000);return}
  inp.value='';await loadTasks();const again=document.getElementById('ai-'+card);again&&again.focus();
@@ -703,7 +750,7 @@ async function loadEvents(){const {data,error}=await sb.from('events').select('*
 async function loadChecks(){const {data,error}=await sb.from('checks').select('*');if(error){console.error(error);toast('체크 목록을 불러오지 못했어요 — '+errMsg(error));return}
  const o={};data.forEach(x=>{if(/^(c\d+-\d+|t-[0-9a-f-]{36})$/.test(x.id))o[x.id]={done:x.done===true,by:x.by_name||'',hidden:x.hidden===true}});checks=o;renderMS()}
 async function loadTasks(){const {data,error}=await sb.from('tasks').select('*').order('created_at');if(error)return;
- tasks=data.map(x=>({id:String(x.id),card:Number(x.card),text:String(x.text||'').slice(0,80),by:x.by_name||''})).filter(t=>/^[0-9a-f-]{36}$/.test(t.id)&&t.text);renderMS()}
+ tasks=data.map(x=>({id:String(x.id),card:Number(x.card),text:String(x.text||'').slice(0,80),dept:DEPT[x.dept]?x.dept:'all',by:x.by_name||''})).filter(t=>/^[0-9a-f-]{36}$/.test(t.id)&&t.text);renderMS()}
 async function loadFiles(){const {data,error}=await sb.from('files').select('*').order('created_at',{ascending:false});if(error)return;
  files=data.map(x=>({id:String(x.id),path:String(x.path),name:String(x.name||'파일').slice(0,120),type:String(x.type||''),size:Number(x.size)||0,cat:FCAT[x.cat]?x.cat:'etc',by:x.by_name||'',at:x.created_at}));
  renderFiles();await signAll();renderFiles()}
